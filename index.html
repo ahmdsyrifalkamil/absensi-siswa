@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#173b70"><meta name="description" content="Aplikasi absensi siswa sekolah">
+  <title>Absensi Siswa</title><link rel="manifest" href="manifest.json"><link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable/dist/jspdf.plugin.autotable.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs/qrcode.min.js"></script>
+</head>
+<body>
+<div id="loginView" class="login-wrap">
+  <form id="loginForm" class="login-card">
+    <div class="brand-mark">📚</div><h1>Absensi Siswa</h1><p>Masuk sebagai admin atau guru</p>
+    <label>Email<input id="email" type="email" autocomplete="username" required placeholder="nama@sekolah.sch.id"></label>
+    <label>Password<input id="password" type="password" autocomplete="current-password" required placeholder="Password"></label>
+    <button class="primary wide">Masuk</button><p id="loginError" class="error"></p>
+    <small>Akun dibuat oleh admin melalui Firebase Authentication.</small>
+  </form>
+</div>
+<div id="appView" class="hidden">
+  <header class="topbar"><div><strong>📚 Absensi Siswa</strong><small id="schoolName">Sistem Sekolah</small></div><div class="user-area"><span id="userLabel"></span><button id="logoutBtn" class="light-btn">Keluar</button></div></header>
+  <nav class="tabs">
+    <button class="tab active" data-page="dashboard">Ringkasan</button>
+    <button class="tab" data-page="attendance">Absensi</button>
+    <button class="tab" data-page="students">Data Siswa</button>
+    <button class="tab" data-page="reports">Laporan</button>
+    <button class="tab admin-only" data-page="users">Pengguna</button>
+  </nav>
+  <main>
+    <section id="dashboardPage" class="page">
+      <div class="page-heading"><div><h2>Ringkasan Kehadiran</h2><p id="todayLabel"></p></div></div>
+      <div class="stats">
+        <article><span>Hadir</span><b id="dashHadir">0</b></article><article><span>Izin</span><b id="dashIzin">0</b></article>
+        <article><span>Sakit</span><b id="dashSakit">0</b></article><article><span>Alfa</span><b id="dashAlfa">0</b></article>
+      </div>
+      <div class="panel"><h3>Grafik kehadiran bulan ini</h3><canvas id="attendanceChart"></canvas></div>
+    </section>
+    <section id="attendancePage" class="page hidden">
+      <div class="page-heading"><div><h2>Absensi Harian</h2><p>Catat kehadiran berdasarkan tanggal.</p></div></div>
+      <div class="panel">
+        <div class="form-grid"><label>Tanggal<input id="attendanceDate" type="date"></label><label>Cari siswa<input id="attendanceSearch" placeholder="Nama / NIS / kelas"></label></div>
+        <div class="button-row"><button id="openScanner" class="primary">📷 Scan QR</button><button id="markAllPresent" class="secondary">Tandai semua hadir</button></div>
+        <div id="scannerWrap" class="hidden"><div id="qr-reader"></div><button id="stopScanner" class="light-btn">Tutup kamera</button></div>
+        <p id="scanMessage" class="success"></p>
+        <div class="table-wrap"><table><thead><tr><th>NIS</th><th>Nama</th><th>Kelas</th><th>Status</th><th>Simpan</th></tr></thead><tbody id="attendanceRows"></tbody></table></div>
+      </div>
+    </section>
+    <section id="studentsPage" class="page hidden">
+      <div class="page-heading"><div><h2>Data Siswa</h2><p>Data tersimpan di database online sekolah.</p></div></div>
+      <div class="panel">
+        <form id="studentForm" class="form-grid">
+          <input id="studentId" type="hidden"><label>NIS<input id="nis" required placeholder="Nomor induk siswa"></label>
+          <label>Nama lengkap<input id="studentName" required placeholder="Nama siswa"></label><label>Kelas<input id="className" required placeholder="Contoh: 7A"></label>
+          <div class="form-actions"><button class="primary">Simpan siswa</button><button type="button" id="cancelStudent" class="light-btn">Batal edit</button></div>
+        </form>
+      </div>
+      <div class="panel"><label>Cari siswa<input id="studentSearch" placeholder="Cari nama, NIS, kelas"></label><div class="table-wrap"><table><thead><tr><th>NIS</th><th>Nama</th><th>Kelas</th><th>QR</th><th>Aksi</th></tr></thead><tbody id="studentRows"></tbody></table></div></div>
+    </section>
+    <section id="reportsPage" class="page hidden">
+      <div class="page-heading"><div><h2>Laporan Absensi</h2><p>Rekap harian atau bulanan.</p></div></div>
+      <div class="panel">
+        <div class="form-grid"><label>Jenis laporan<select id="reportType"><option value="daily">Harian</option><option value="monthly">Bulanan</option></select></label><label>Tanggal / bulan<input id="reportDate" type="date"></label></div>
+        <div class="button-row"><button id="loadReport" class="primary">Tampilkan laporan</button><button id="excelBtn" class="secondary">Export Excel</button><button id="pdfBtn" class="secondary">Export PDF</button></div>
+        <div id="reportSummary" class="report-summary"></div>
+        <div class="table-wrap"><table><thead><tr><th>Tanggal</th><th>NIS</th><th>Nama</th><th>Kelas</th><th>Status</th></tr></thead><tbody id="reportRows"></tbody></table></div>
+      </div>
+    </section>
+    <section id="usersPage" class="page hidden admin-only">
+      <div class="page-heading"><div><h2>Pengguna</h2><p>Kelola peran admin dan guru. Pembuatan akun dilakukan di Firebase Console.</p></div></div>
+      <div class="panel"><form id="roleForm" class="form-grid"><label>UID Firebase<input id="roleUid" required placeholder="UID dari Authentication"></label><label>Nama pengguna<input id="roleName" required></label><label>Peran<select id="roleValue"><option value="teacher">Guru</option><option value="admin">Admin</option></select></label><button class="primary">Simpan peran</button></form><div class="table-wrap"><table><thead><tr><th>Nama</th><th>Email</th><th>Peran</th></tr></thead><tbody id="userRows"></tbody></table></div></div>
+    </section>
+  </main>
+</div>
+<div id="qrModal" class="modal hidden"><div class="modal-card"><button id="closeQr" class="close">×</button><h3>QR Code Siswa</h3><p id="qrStudentName"></p><div id="qrImage"></div><button id="printQr" class="secondary">Cetak QR</button></div></div>
+<div id="toast" class="toast"></div>
+<script type="module" src="app.js"></script>
+</body></html>
